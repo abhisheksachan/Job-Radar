@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <h1>Jobs</h1>
+  <div class="tabs">
+    <a href="/?status=new" class="tab {% if active_status == 'new' %}active{% endif %}">
+      New <span class="badge">{{ counts.new }}</span>
+    </a>
+    <a href="/?status=applied" class="tab {% if active_status == 'applied' %}active{% endif %}">
+      Applied <span class="badge badge-green">{{ counts.applied }}</span>
+    </a>
+    <a href="/?status=skipped" class="tab {% if active_status == 'skipped' %}active{% endif %}">
+      Skipped <span class="badge badge-gray">{{ counts.skipped }}</span>
+    </a>
+    <a href="/?status=all" class="tab {% if active_status == 'all' %}active{% endif %}">All</a>
+  </div>
+</div>
+
+{% if jobs %}
+<table class="jobs-table">
+  <thead>
+    <tr>
+      <th>Score</th>
+      <th>Role</th>
+      <th>Company</th>
+      <th>Location</th>
+      <th>Actions</th>
+    </tr>
+  </thead>
+  <tbody id="jobs-tbody">
+    {% for job in jobs %}
+      {% include "partials/job_row.html" %}
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<div class="empty-state">
+  <p>No {{ active_status }} jobs yet.</p>
+  {% if active_status == 'new' %}
+  <p class="hint">Trigger a scrape to find matching jobs.</p>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

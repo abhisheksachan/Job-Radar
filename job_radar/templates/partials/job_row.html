@@ -1,0 +1,41 @@
+<tr id="job-{{ job.id }}">
+  <td>
+    <span class="score-badge
+      {% if job.score >= 0.80 %}score-high
+      {% elif job.score >= 0.65 %}score-mid
+      {% else %}score-low{% endif %}">
+      {{ (job.score * 100) | int }}%
+    </span>
+  </td>
+  <td>
+    <a href="{{ job.url }}" target="_blank" rel="noopener" class="job-title">{{ job.title }}</a>
+  </td>
+  <td>{{ job.company }}</td>
+  <td>{{ job.location or "—" }}</td>
+  <td class="actions">
+    {% if job.status == "new" %}
+      <button
+        hx-patch="/jobs/{{ job.id }}/status"
+        hx-vals='{"status": "applied"}'
+        hx-target="#job-{{ job.id }}"
+        hx-swap="outerHTML"
+        hx-headers='{"Content-Type": "application/json"}'
+        class="btn btn-green">
+        ✓ Apply
+      </button>
+      <button
+        hx-patch="/jobs/{{ job.id }}/status"
+        hx-vals='{"status": "skipped"}'
+        hx-target="#job-{{ job.id }}"
+        hx-swap="outerHTML"
+        hx-headers='{"Content-Type": "application/json"}'
+        class="btn btn-gray">
+        Skip
+      </button>
+    {% elif job.status == "applied" %}
+      <span class="status-label status-applied">Applied</span>
+    {% else %}
+      <span class="status-label status-skipped">Skipped</span>
+    {% endif %}
+  </td>
+</tr>

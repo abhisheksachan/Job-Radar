@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <h1>Scraping Run History</h1>
+</div>
+
+{% if runs %}
+<table class="jobs-table">
+  <thead>
+    <tr>
+      <th>ID</th>
+      <th>Started</th>
+      <th>Completed</th>
+      <th>Jobs Found</th>
+      <th>Status</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for run in runs %}
+    <tr>
+      <td>#{{ run.id }}</td>
+      <td>{{ run.started_at.strftime('%Y-%m-%d %H:%M') }}</td>
+      <td>{{ run.completed_at.strftime('%Y-%m-%d %H:%M') if run.completed_at else '—' }}</td>
+      <td>{{ run.jobs_found }}</td>
+      <td>
+        <span class="status-label
+          {% if run.status == 'completed' %}status-applied
+          {% elif run.status == 'failed' %}status-failed
+          {% else %}status-running{% endif %}">
+          {{ run.status }}
+        </span>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<div class="empty-state">
+  <p>No runs yet. The agent runs every {{ settings.scrape_interval_hours }} hours.</p>
+</div>
+{% endif %}
+{% endblock %}
