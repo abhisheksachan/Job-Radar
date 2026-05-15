@@ -32,7 +32,7 @@ services:
       - "8000:8000"
     volumes:
       - .:/app
-      - resume_vol:/app/resume
+      - ./resume:/app/resume:ro
     environment:
       - DATABASE_URL=postgresql+asyncpg://job_radar:${POSTGRES_PASSWORD:-job_radar_dev}@postgres:5432/job_radar
       - REDIS_URL=redis://redis:6379/0
@@ -48,7 +48,7 @@ services:
     command: celery -A job_radar.tasks.worker worker --loglevel=info --concurrency=1
     volumes:
       - .:/app
-      - resume_vol:/app/resume
+      - ./resume:/app/resume:ro
     environment:
       - DATABASE_URL=postgresql+asyncpg://job_radar:${POSTGRES_PASSWORD:-job_radar_dev}@postgres:5432/job_radar
       - REDIS_URL=redis://redis:6379/0
@@ -74,5 +74,4 @@ services:
 
 volumes:
   postgres_data:
-  resume_vol:
   celery_beat_data:

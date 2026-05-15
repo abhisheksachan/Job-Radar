@@ -39,5 +39,6 @@ class Job(Base):
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
     )
     applied_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    llm_reason: Mapped[str | None] = mapped_column(Text, nullable=True)  # LLM match summary
 
     run: Mapped[ScrapingRun] = relationship("ScrapingRun", back_populates="jobs")

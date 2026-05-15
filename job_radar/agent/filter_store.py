@@ -16,10 +16,10 @@ async def filter_store_node(state: JobSearchState) -> JobSearchState:
     max_jobs = settings.max_jobs_per_run
     qualified_so_far = state.get("jobs_qualified", 0)
 
-    # Only look at jobs scored above threshold not yet counted
+    # Only look at jobs that passed score threshold AND were approved by LLM filter
     candidates = [
         j for j in state["jobs_scraped"]
-        if j["score"] >= threshold
+        if j["score"] >= threshold and j.get("llm_approved", True)
     ]
     log.info("filter_store_start", candidates=len(candidates), threshold=threshold, qualified_so_far=qualified_so_far)
 
@@ -52,6 +52,7 @@ async def filter_store_node(state: JobSearchState) -> JobSearchState:
                 score=job["score"],
                 status="new",
                 found_at=datetime.now(timezone.utc),
+                llm_reason=job.get("llm_reason") or None,
             ))
             new_stored += 1
             log.info("job_stored", job_id=job["id"], title=job["title"], score=job["score"])

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block content %}
 <div class="page-header">
-  <h1>Scraping Run History</h1>
+  <h1>Scraping Run History <span class="badge">{{ total }}</span></h1>
 </div>
 
 {% if runs %}
@@ -34,9 +34,36 @@
     {% endfor %}
   </tbody>
 </table>
+
+{% if total_pages > 1 %}
+<div class="pagination">
+  {% if page > 1 %}
+    <a href="/runs?page={{ page - 1 }}" class="page-btn">&laquo; Prev</a>
+  {% else %}
+    <span class="page-btn page-btn-disabled">&laquo; Prev</span>
+  {% endif %}
+
+  {% for p in range(1, total_pages + 1) %}
+    {% if p == page %}
+      <span class="page-btn page-btn-active">{{ p }}</span>
+    {% elif p == 1 or p == total_pages or (p >= page - 2 and p <= page + 2) %}
+      <a href="/runs?page={{ p }}" class="page-btn">{{ p }}</a>
+    {% elif p == page - 3 or p == page + 3 %}
+      <span class="page-btn page-btn-disabled">&hellip;</span>
+    {% endif %}
+  {% endfor %}
+
+  {% if page < total_pages %}
+    <a href="/runs?page={{ page + 1 }}" class="page-btn">Next &raquo;</a>
+  {% else %}
+    <span class="page-btn page-btn-disabled">Next &raquo;</span>
+  {% endif %}
+</div>
+{% endif %}
+
 {% else %}
 <div class="empty-state">
-  <p>No runs yet. The agent runs every {{ settings.scrape_interval_hours }} hours.</p>
+  <p>No runs yet. The agent runs every 6 hours, or trigger one manually.</p>
 </div>
 {% endif %}
 {% endblock %}

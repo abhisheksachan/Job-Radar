@@ -28,6 +28,22 @@ def get_session_factory() -> async_sessionmaker[AsyncSession]:
     return _session_factory
 
 
+def reset_session_factory() -> None:
+    """Dispose the engine and clear cached singletons.
+
+    Must be called before each Celery task run because run_async() creates a
+    new event loop, and asyncpg connections are bound to the loop they were
+    created on. Reusing them across loops causes 'Future attached to a different
+    loop' errors.
+    """
+    global _engine, _session_factory
+    if _engine is not None:
+        # Dispose synchronously — engine.sync_engine is the underlying sync handle
+        _engine.sync_engine.dispose()
+    _engine = None
+    _session_factory = None
+
+
 async def get_session() -> AsyncGenerator[AsyncSession, None]:
     factory = get_session_factory()
     async with factory() as session:

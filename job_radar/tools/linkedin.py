@@ -1,22 +1,33 @@
 """
-LinkedIn Jobs scraper using Playwright with stealth mode.
+LinkedIn Jobs scraper using the guest jobs API + httpx.
 
-Each run creates a fresh browser context, logs in, searches for jobs,
-and paginates until it has enough raw job dicts or runs out of pages.
+LinkedIn's guest API returns static HTML — no JavaScript execution, no headless
+browser fingerprinting. The li_at session cookie authenticates the requests.
 """
 import asyncio
-import random
+import re
+import httpx
 from dataclasses import dataclass
-from playwright.async_api import async_playwright, Page, Browser
-from playwright_stealth import stealth_async
+from bs4 import BeautifulSoup
 from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
 from job_radar.config import get_settings
 from job_radar.observability.logging import get_logger
 
 log = get_logger(__name__)
 
-LINKEDIN_LOGIN_URL = "https://www.linkedin.com/login"
-LINKEDIN_JOBS_URL = "https://www.linkedin.com/jobs/search/"
+_JOBS_SEARCH_API = "https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search"
+_JOB_DETAIL_API = "https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/{job_id}"
+
+_HEADERS = {
+    "User-Agent": (
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+        "AppleWebKit/537.36 (KHTML, like Gecko) "
+        "Chrome/124.0.0.0 Safari/537.36"
+    ),
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-US,en;q=0.9",
+    "Referer": "https://www.linkedin.com/jobs/search/",
+}
 
 
 @dataclass
@@ -29,74 +40,52 @@ class ScrapedJob:
     description: str
 
 
-async def _human_delay(min_s: float = 1.5, max_s: float = 3.5) -> None:
-    await asyncio.sleep(random.uniform(min_s, max_s))
+def _parse_job_cards(html: str) -> list[dict]:
+    """Parse job cards from the search API HTML response."""
+    soup = BeautifulSoup(html, "html.parser")
+    jobs = []
+    for card in soup.find_all("li"):
+        job_id = card.get("data-entity-urn", "")
+        if not job_id:
+            # Try nested elements
+            inner = card.find(attrs={"data-entity-urn": True})
+            job_id = inner.get("data-entity-urn", "") if inner else ""
+        job_id = job_id.split(":")[-1]  # strip urn: prefix
+
+        title_el = card.find("h3") or card.find(class_=re.compile(r"title", re.I))
+        title = title_el.get_text(strip=True) if title_el else ""
+
+        company_el = card.find("h4") or card.find(class_=re.compile(r"company|subtitle", re.I))
+        company = company_el.get_text(strip=True) if company_el else ""
+
+        location_el = card.find(class_=re.compile(r"location|metadata", re.I))
+        location = location_el.get_text(strip=True) if location_el else ""
+
+        link_el = card.find("a", href=True)
+        url = link_el["href"].split("?")[0] if link_el else f"https://www.linkedin.com/jobs/view/{job_id}/"
+
+        if job_id and title:
+            jobs.append({"id": job_id, "title": title, "company": company, "location": location, "url": url})
+
+    return jobs
 
 
-async def _login(page: Page, email: str, password: str) -> None:
-    log.info("linkedin_login", email=email)
-    await page.goto(LINKEDIN_LOGIN_URL, wait_until="networkidle")
-    await _human_delay()
-    await page.fill("#username", email)
-    await _human_delay(0.5, 1.5)
-    await page.fill("#password", password)
-    await _human_delay(0.5, 1.5)
-    await page.click('[type="submit"]')
-    await page.wait_for_url("**/feed/**", timeout=15_000)
-    log.info("linkedin_login_success")
-
-
-async def _extract_job_from_card(page: Page, card) -> ScrapedJob | None:
-    try:
-        job_id = await card.get_attribute("data-job-id") or await card.get_attribute("data-entity-urn") or ""
-        # Strip URN prefix if present: urn:li:jobPosting:12345
-        job_id = job_id.split(":")[-1]
-
-        title_el = card.locator(".job-card-list__title, .jobs-unified-top-card__job-title").first
-        title = (await title_el.inner_text()).strip() if await title_el.count() > 0 else ""
-
-        company_el = card.locator(".job-card-container__primary-description, .job-card-list__company-name").first
-        company = (await company_el.inner_text()).strip() if await company_el.count() > 0 else ""
-
-        location_el = card.locator(".job-card-container__metadata-wrapper li, .job-card-list__footer-wrapper li").first
-        location = (await location_el.inner_text()).strip() if await location_el.count() > 0 else ""
-
-        # Click card to load description in the detail panel
-        await card.click()
-        await _human_delay(1.5, 3.0)
-
-        desc_el = page.locator(".jobs-description__content, .jobs-box__html-content").first
-        description = ""
-        if await desc_el.count() > 0:
-            description = (await desc_el.inner_text()).strip()
-
-        url_el = page.locator("a.jobs-apply-button, .jobs-unified-top-card__content--two-pane a").first
-        url = ""
-        if await url_el.count() > 0:
-            url = await url_el.get_attribute("href") or ""
-        if not url:
-            url = f"https://www.linkedin.com/jobs/view/{job_id}/"
-
-        if not job_id or not title:
-            return None
-
-        return ScrapedJob(
-            id=job_id,
-            title=title,
-            company=company,
-            location=location,
-            url=url,
-            description=description,
-        )
-    except Exception as exc:
-        log.warning("job_extraction_failed", error=str(exc))
-        return None
+def _parse_description(html: str) -> str:
+    """Extract job description text from a job detail API response."""
+    soup = BeautifulSoup(html, "html.parser")
+    # Remove script/style noise
+    for tag in soup(["script", "style"]):
+        tag.decompose()
+    desc = soup.find(class_=re.compile(r"description|show-more", re.I))
+    if desc:
+        return desc.get_text(separator="\n", strip=True)
+    return soup.get_text(separator="\n", strip=True)[:3000]
 
 
 @retry(
     stop=stop_after_attempt(3),
     wait=wait_exponential(multiplier=2, min=4, max=30),
-    retry=retry_if_exception_type(Exception),
+    retry=retry_if_exception_type((httpx.HTTPError, httpx.TimeoutException)),
     reraise=True,
 )
 async def scrape_linkedin_jobs(
@@ -105,57 +94,51 @@ async def scrape_linkedin_jobs(
     page_number: int = 0,
 ) -> tuple[list[ScrapedJob], bool]:
     """
-    Scrapes one page of LinkedIn Jobs results.
-    Returns (jobs, has_next_page).
-    page_number is 0-indexed; LinkedIn uses offset = page_number * 25.
+    Scrapes one page of LinkedIn Jobs via the guest API.
+    Returns (jobs, has_next_page). page_number is 0-indexed (offset = page * 25).
     """
     settings = get_settings()
     keyword_query = " OR ".join(keywords)
-    offset = page_number * 25
+    offset = page_number * 10  # guest API returns 10 results per page
 
-    jobs: list[ScrapedJob] = []
-    has_next_page = False
+    cookies = {}
+    if settings.linkedin_li_at:
+        cookies["li_at"] = settings.linkedin_li_at
 
-    async with async_playwright() as pw:
-        browser: Browser = await pw.chromium.launch(headless=True)
-        context = await browser.new_context(
-            user_agent=(
-                "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
-                "AppleWebKit/537.36 (KHTML, like Gecko) "
-                "Chrome/124.0.0.0 Safari/537.36"
-            ),
-            viewport={"width": 1280, "height": 800},
+    async with httpx.AsyncClient(headers=_HEADERS, cookies=cookies, timeout=30, follow_redirects=True) as client:
+        # 1. Fetch job listing page
+        resp = await client.get(
+            _JOBS_SEARCH_API,
+            params={"keywords": keyword_query, "location": location, "start": offset},
         )
-        page = await context.new_page()
-        await stealth_async(page)
+        log.info("linkedin_search", status=resp.status_code, page=page_number, offset=offset)
+        resp.raise_for_status()
 
-        try:
-            await _login(page, settings.linkedin_email, settings.linkedin_password)
-            await _human_delay()
+        raw_jobs = _parse_job_cards(resp.text)
+        log.info("linkedin_cards_found", count=len(raw_jobs), page=page_number)
 
-            search_url = (
-                f"{LINKEDIN_JOBS_URL}?keywords={keyword_query}"
-                f"&location={location}&start={offset}"
-            )
-            log.info("linkedin_search", url=search_url, page=page_number)
-            await page.goto(search_url, wait_until="networkidle")
-            await _human_delay(2.0, 4.0)
+        # 2. Fetch description for each job (with small delay to be polite)
+        jobs: list[ScrapedJob] = []
+        for raw in raw_jobs:
+            try:
+                await asyncio.sleep(0.8)
+                detail_resp = await client.get(_JOB_DETAIL_API.format(job_id=raw["id"]))
+                description = _parse_description(detail_resp.text) if detail_resp.status_code == 200 else ""
+            except Exception as exc:
+                log.warning("job_detail_failed", job_id=raw["id"], error=str(exc))
+                description = ""
 
-            cards = await page.locator(".job-card-container, .jobs-search-results__list-item").all()
-            log.info("linkedin_cards_found", count=len(cards), page=page_number)
+            jobs.append(ScrapedJob(
+                id=raw["id"],
+                title=raw["title"],
+                company=raw["company"],
+                location=raw["location"],
+                url=raw["url"],
+                description=description,
+            ))
 
-            for card in cards:
-                job = await _extract_job_from_card(page, card)
-                if job:
-                    jobs.append(job)
-                await _human_delay(0.8, 2.0)
-
-            # Check if there's a next page button
-            next_btn = page.locator('[aria-label="View next page"]')
-            has_next_page = await next_btn.count() > 0 and await next_btn.is_enabled()
-
-        finally:
-            await browser.close()
+        # Guest API returns 10 per page; if we got 10, assume there's a next page
+        has_next_page = len(raw_jobs) >= 10
 
     log.info("linkedin_page_done", jobs_extracted=len(jobs), has_next=has_next_page, page=page_number)
     return jobs, has_next_page

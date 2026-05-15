@@ -1,0 +1,39 @@
+{
+  "last_updated": "2026-05-15",
+  "candidate_profile": {
+    "years_experience": 10,
+    "specialization": "Pure backend development",
+    "notes": "Senior backend engineer with 10 years of experience. Not a fullstack developer."
+  },
+  "criteria": [
+    {
+      "id": "experience_level",
+      "rule": "Reject jobs that explicitly require less than 5 years of experience. Accept 5+, 7+, senior, lead, or unspecified.",
+      "reject_keywords": [
+        "3-5 year", "3 to 5 year", "3+ year", "2-3 year", "2 to 3 year",
+        "1-3 year", "1 to 3 year", "0-2 year", "0 to 2 year",
+        "junior", "entry level", "entry-level", "fresher", "graduate level",
+        "associate engineer", "mid level", "mid-level"
+      ],
+      "require_keywords": []
+    },
+    {
+      "id": "backend_only",
+      "rule": "Reject fullstack or frontend roles. Only accept pure backend positions.",
+      "reject_keywords": [
+        "fullstack", "full stack", "full-stack",
+        "frontend developer", "front-end developer", "front end developer",
+        "react developer", "angular developer", "vue developer",
+        "ui developer", "ui/ux developer"
+      ],
+      "reject_title_keywords": [
+        "fullstack", "full stack", "full-stack", "frontend", "front-end", "ui developer"
+      ],
+      "require_keywords": []
+    }
+  ],
+  "_instructions": {
+    "how_to_add_rules": "Add a new object to 'criteria'. Set 'reject_keywords' (any match in title+description = reject) and/or 'reject_title_keywords' (match in title only = reject). 'require_keywords' = at least one must appear or the job is rejected.",
+    "llm_mode": "Set FILTER_MODEL in .env (e.g. anthropic/claude-haiku-4-5) to use LLM evaluation instead of keyword matching. The 'rule' field is what the LLM reads."
+  }
+}

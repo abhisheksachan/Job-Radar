@@ -99,6 +99,7 @@ main { max-width: 1100px; margin: 32px auto; padding: 0 24px; }
 /* Job title link */
 .job-title { color: #111; font-weight: 500; text-decoration: none; }
 .job-title:hover { text-decoration: underline; color: #2563eb; }
+.llm-reason { margin: 4px 0 0; font-size: 0.78rem; color: #6b7280; line-height: 1.4; max-width: 480px; }
 
 /* Action buttons */
 .actions { display: flex; gap: 8px; white-space: nowrap; }
@@ -135,3 +136,23 @@ main { max-width: 1100px; margin: 32px auto; padding: 0 24px; }
   color: #6b7280;
 }
 .empty-state .hint { font-size: 12px; margin-top: 8px; }
+
+/* Pagination */
+.pagination {
+  display: flex;
+  gap: 4px;
+  margin-top: 20px;
+  align-items: center;
+}
+.page-btn {
+  padding: 5px 10px;
+  border-radius: 5px;
+  border: 1px solid #e5e7eb;
+  background: #fff;
+  color: #374151;
+  text-decoration: none;
+  font-size: 13px;
+}
+.page-btn:hover:not(.page-btn-active):not(.page-btn-disabled) { border-color: #999; }
+.page-btn-active { background: #111; color: #fff; border-color: #111; }
+.page-btn-disabled { color: #d1d5db; cursor: default; }

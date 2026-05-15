@@ -9,6 +9,9 @@
   </td>
   <td>
     <a href="{{ job.url }}" target="_blank" rel="noopener" class="job-title">{{ job.title }}</a>
+    {% if job.llm_reason %}
+    <p class="llm-reason">{{ job.llm_reason }}</p>
+    {% endif %}
   </td>
   <td>{{ job.company }}</td>
   <td>{{ job.location or "—" }}</td>
@@ -19,7 +22,6 @@
         hx-vals='{"status": "applied"}'
         hx-target="#job-{{ job.id }}"
         hx-swap="outerHTML"
-        hx-headers='{"Content-Type": "application/json"}'
         class="btn btn-green">
         ✓ Apply
       </button>
@@ -28,7 +30,6 @@
         hx-vals='{"status": "skipped"}'
         hx-target="#job-{{ job.id }}"
         hx-swap="outerHTML"
-        hx-headers='{"Content-Type": "application/json"}'
         class="btn btn-gray">
         Skip
       </button>

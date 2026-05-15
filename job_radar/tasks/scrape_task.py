@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 from celery.utils.log import get_task_logger
 from job_radar.tasks.worker import app, run_async
 from job_radar.db.models import ScrapingRun
-from job_radar.db.session import get_session_factory
+from job_radar.db.session import get_session_factory, reset_session_factory
 from job_radar.agent.graph import build_graph
 
 logger = get_task_logger(__name__)
@@ -60,11 +60,8 @@ async def _run_scrape_async() -> dict:
         raise
 
 
-@app.task(name="job_radar.tasks.scrape_task.run_scrape", bind=True, max_retries=2)
-def run_scrape(self):
+@app.task(name="job_radar.tasks.scrape_task.run_scrape")
+def run_scrape():
     """Celery task: runs the full job-matching agent graph."""
-    try:
-        return run_async(_run_scrape_async())
-    except Exception as exc:
-        logger.error(f"Task failed: {exc}", exc_info=True)
-        raise self.retry(exc=exc, countdown=60)
+    reset_session_factory()
+    return run_async(_run_scrape_async())

@@ -45,7 +45,8 @@ celerybeat/
 Thumbs.db
 
 # Resume (personal file — don't commit)
-resume.pdf
+resume/*.pdf
+resume_embedding_cache.json
 
 # Docker
 *.log

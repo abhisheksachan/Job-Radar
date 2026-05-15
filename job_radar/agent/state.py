@@ -1,4 +1,4 @@
-from typing import TypedDict
+from typing import TypedDict, NotRequired
 
 
 class RawJob(TypedDict):
@@ -9,6 +9,8 @@ class RawJob(TypedDict):
     url: str
     description: str
     score: float      # filled in by scorer node (0.0 initially)
+    llm_approved: NotRequired[bool]  # set by llm_filter_node; absent = not yet evaluated
+    llm_reason: NotRequired[str]     # why approved (match summary) or rejected (rule hit)
 
 
 class JobSearchState(TypedDict):
