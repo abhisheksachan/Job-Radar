@@ -2,6 +2,16 @@
 
 Autonomous job-matching agent. Scrapes LinkedIn Jobs every 6 hours, scores each JD against your resume using semantic embeddings, filters with a local LLM, and surfaces the top matches in a clean web UI where you track your application status.
 
+## Screenshots
+
+**Job list** — sorted by match score, with LLM reasoning under each title and one-click Apply / Skip actions:
+
+![Job list](docs/screenshots/jobs.png)
+
+**Run history** — paginated log of every scrape with status and job counts:
+
+![Run history](docs/screenshots/runs.png)
+
 ## How it works
 
 1. **Scrapes LinkedIn Jobs** using the LinkedIn guest API (httpx + BeautifulSoup — no browser, no bot detection)
